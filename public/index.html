@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Radar · Novedades en informática</title>
+  <meta name="description" content="Últimas novedades de investigación y tecnología en informática" />
+  <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script>
+    // Aplica el tema guardado antes de pintar, para evitar parpadeos.
+    try {
+      const s = JSON.parse(localStorage.getItem('radar.state') || '{}').settings || {};
+      if (s.theme === 'light' || s.theme === 'dark') document.documentElement.dataset.theme = s.theme;
+    } catch {}
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-row">
+      <a class="brand" href="/" aria-label="Radar, inicio">
+        <img src="/icon.svg" alt="" width="26" height="26" />
+        <span>Radar</span>
+      </a>
+      <label class="search">
+        <span class="visually-hidden">Buscar</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4a6 6 0 1 0 3.9 10.6l4.7 4.7 1.4-1.4-4.7-4.7A6 6 0 0 0 10 4Zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z"/></svg>
+        <input id="q" type="search" placeholder="Buscar por palabras clave…" autocomplete="off" />
+      </label>
+      <button id="btn-refresh" class="icon-btn" type="button" title="Actualizar" aria-label="Actualizar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a7 7 0 0 1 6.3 4H15v2h6V5h-2v2.5A9 9 0 1 0 21 12h-2a7 7 0 1 1-7-7Z"/></svg>
+      </button>
+      <button id="btn-settings" class="icon-btn" type="button" title="Ajustes" aria-label="Ajustes">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" transform="translate(-1 0)"/></svg>
+      </button>
+    </div>
+    <nav class="views" aria-label="Vistas">
+      <button type="button" data-view="feed" class="active">Feed</button>
+      <button type="button" data-view="top">Lo mejor de la semana</button>
+      <button type="button" data-view="saved">Guardados <span id="saved-count" class="count"></span></button>
+    </nav>
+    <div class="filters">
+      <div id="topic-chips" class="chips" role="group" aria-label="Temas"></div>
+      <select id="source-filter" aria-label="Fuente"></select>
+    </div>
+  </header>
+
+  <main>
+    <p id="status" class="status" aria-live="polite"></p>
+    <div id="list" class="list"></div>
+    <div id="sentinel" aria-hidden="true"></div>
+  </main>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form method="dialog" class="settings">
+      <header class="settings-head">
+        <h2 id="settings-title">Ajustes</h2>
+        <button class="icon-btn" value="close" aria-label="Cerrar">✕</button>
+      </header>
+
+      <section>
+        <h3>Palabras clave de interés</h3>
+        <p class="hint">Una por línea. Se usan para "Lo mejor de la semana".</p>
+        <textarea id="set-keywords" rows="5" placeholder="LLM security&#10;supply chain&#10;event-driven&#10;agents"></textarea>
+      </section>
+
+      <section>
+        <h3>Fuentes</h3>
+        <ul id="set-sources" class="source-list"></ul>
+        <fieldset class="add-feed">
+          <legend>Añadir fuente RSS/Atom</legend>
+          <input id="feed-name" type="text" placeholder="Nombre (p. ej. GitHub Blog)" />
+          <input id="feed-url" type="url" placeholder="https://…/feed.xml" inputmode="url" />
+          <select id="feed-topic" aria-label="Tema de la fuente"></select>
+          <button id="feed-add" type="button" class="btn">Añadir</button>
+        </fieldset>
+      </section>
+
+      <section>
+        <h3>Lectura</h3>
+        <label class="row"><input id="set-hide-read" type="checkbox" /> Ocultar los ya leídos en el feed</label>
+        <label class="row"><input id="set-ai" type="checkbox" /> Resúmenes en español con IA automáticamente <span id="ai-note" class="hint"></span></label>
+        <label class="row">Tema
+          <select id="set-theme">
+            <option value="auto">Automático</option>
+            <option value="light">Claro</option>
+            <option value="dark">Oscuro</option>
+          </select>
+        </label>
+      </section>
+
+      <section>
+        <h3>Acceso y sincronización</h3>
+        <p class="hint" id="sync-note"></p>
+        <label class="row">Clave de acceso
+          <input id="set-token" type="password" autocomplete="current-password" placeholder="ACCESS_TOKEN del servidor" />
+        </label>
+        <button id="sync-now" type="button" class="btn">Sincronizar ahora</button>
+      </section>
+
+      <section>
+        <h3>Copia de seguridad</h3>
+        <div class="row-buttons">
+          <button id="export" type="button" class="btn">Exportar</button>
+          <label class="btn">Importar<input id="import" type="file" accept="application/json" hidden /></label>
+        </div>
+      </section>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
